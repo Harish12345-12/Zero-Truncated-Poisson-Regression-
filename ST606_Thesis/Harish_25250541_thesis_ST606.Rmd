@@ -1,0 +1,814 @@
+---
+output: 
+  pdf_document:
+    latex_engine: xelatex
+    number_sections: true
+    extra_dependencies:
+    - float
+    - graphicx
+  fontsize: 12
+  html_document:
+    df_print: paged
+geometry: left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm
+papersize: a4
+linestretch: 1.5
+header-includes:
+  \usepackage{tocloft}
+  \setlength{\cftbeforesecskip}{10pt}
+  \usepackage{amsmath}
+  \usepackage{booktabs}
+  \usepackage{caption}
+  \usepackage{float}
+  \usepackage{graphicx}
+  \usepackage{lipsum}
+  \usepackage{mathtools}
+  \usepackage{setspace}
+  \usepackage{subcaption}
+  \usepackage{multirow}
+  \captionsetup[figure]{font=small}
+  \captionsetup[table]{font=small}
+  \usepackage{array}
+  \usepackage{ragged2e}
+  \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+bibliography: thesis_bibliography.bib
+csl: american-statistical-association 2.csl
+link-citations: yes
+---
+
+\pagenumbering{gobble} 
+```{=tex}
+\begin{center}
+\begin{figure}
+  \centering
+        \includegraphics[width=0.6\columnwidth]{Figures/logo.png}
+  \end{figure}
+\bigskip
+\bigskip
+\bigskip
+ 
+\huge
+\textbf{MSc. Data Science and Analytics Thesis}
+\end{center}
+\bigskip
+\bigskip
+\bigskip
+```
+```{=tex}
+\begin{center}
+\huge{Zero-Truncated Poisson Regression:}
+\vspace{0.2cm} \\  
+\huge{Implementation, Simulation, and Real Data Analysis}
+\vspace{0.2cm} \\  
+\end{center}
+\bigskip
+\bigskip
+\bigskip
+\bigskip
+
+```
+ 
+```{=tex}
+\begin{center}
+\large
+\textbf{{Author:}}
+\large{Harish Nanjappan Jaganathan }  
+\medskip
+
+\textbf{{Student Number: 25250541}}
+  
+\medskip
+
+\large
+\textbf{{Supervisor:}}
+\large{Dr. Keefe Murphy}
+\end{center}
+\bigskip
+\bigskip
+```
+ 
+```{=tex}
+\begin{center}
+\large{\textit{A thesis submitted in fulfilment of the requirements for the degree of Masters in Data Science and Analytics 2025-2026}}
+\medskip
+ 
+\large{to the}
+\medskip
+ 
+\large{Department of Mathematics \& Statistics}
+ 
+\large{Maynooth University}
+\bigskip
+\bigskip
+ 
+\large
+\textbf{7\textsuperscript{th} August 2026}
+\end{center}
+```
+
+\newpage
+\pagenumbering{roman}
+ 
+# Acknowledgements {.unnumbered}
+
+I would like to thank my supervisor, Dr. Keefe Murphy, for his ongoing support throughout this project. He provided valuable feedback throughout each phase of this project. I am also grateful to the Department of Mathematics and Statistics at Maynooth University, along with my friends and family for their support throughout my studies.
+
+\newpage
+ 
+# Abstract {.unnumbered}
+
+Count data often arise under sampling designs where the observation of zero is impossible, or it is excluded because the study is limited to people who have undergone the event of interest. An example of this zero-truncation phenomenon is hospital length of stay records, where administrators only take the records of patients who actually visited the hospital. From another angle, the phenomenon can come from the research question that supports the sample design. In the analysis of recreation surveys, researchers are faced with the choice to model all surveyed participants, or only those who actually presented at the site one or more times. The Poisson distribution is commonly used to model count data, but it assigns probability mass to zeros, thereby biasing the coefficient estimates. 
+
+In this thesis, the zero-truncated Poisson regression model is implemented by constraining the model to only positive outcomes and extended it to allow for overdispersion. Our implementation offers truncated probability mass, cumulative distribution, quantile, and random number generation functions. It builds on a general framework for truncated distributions but adjusts to fit the nature of the Poisson distribution. For inference, we rely on maximum likelihood estimation via numerical optimization.
+Later, we extend this framework to tackle the problem of overdispersion by developing the zero-truncated negative binomial regression model.
+
+A simulation study tells that ignoring truncation gives biased results that do not reduce with the sample size, while the truncated model finds the true parameters consistently. We extend the model to handle overdispersion, and we found that dispersion and truncation are separate problems. The  zero-truncated negative binomial regression  model recovers both the regression coefficients and dispersion parameters correctly.
+
+Finally, all the models are tested on three real datasets which relate to recreation demand, length of hospital stays, and arrests of illegal immigrants. In the first, truncation arises from restricting the sample to only positive outcomes. In the second and third, a zero outcome is structurally impossible. Together, these real-time applications show that the truncated model will always be theoretically correct, but the amount of correction depends on the mean count and the degree of overdispersion in the data. Validation results show that all of the improvements observed in-sample carry over to the out-of-sample observations.
+
+ 
+**Keywords:** count data, maximum likelihood estimation, overdispersion, truncated negative binomial regression, zero-truncated Poisson regression.
+
+\newpage
+
+\tableofcontents
+ 
+\newpage
+ 
+# List of tables {.unnumbered}
+ 
+\renewcommand{\listtablename}{} 
+\listoftables
+ 
+\newpage
+ 
+# List of figures {.unnumbered}
+ 
+\renewcommand{\listfigurename}{}
+\listoffigures
+ 
+\newpage
+ 
+\pagenumbering{arabic}
+
+# Introduction {#Introduction}
+
+Count data refer to situations in which non-negative integers show how often events happen. Examples include the number of days a patient spends in a hospital, the number of insurance claims submitted by individuals, or the number of trips a household takes to a recreational site. The Poisson distribution is typically used as a starting point in most count data analyses. When covariates are available and we want to explain or predict the count outcome, Poisson regression with a `log link` function can be used.
+
+A recurring complication is the treatment of zero counts. In some scenarios, zero is a perfectly normal result, and it can remain in the model. In other sampling designs, zero is impossible to observe, or, depending on the research question, we consider only data that have experienced at least one event. In a recreation survey, for instance, we consider only people who went on at least one trip; in a hospital length-of-stay survey, logically it can't be zero, since every person who is admitted will stay at least one day. In both cases, the simple Poisson model will give a probability to counts of zero, which does not make sense. To overcome this problem, the zero-truncated Poisson distribution- the model conditioned on positive count outcomes was implemented, and the Poisson probability mass function was renormalized over the strictly positive integers.
+
+It is worth noting that there is also a related phenomenon of zero-inflation, whereby an excess of zero counts is observed beyond what the standard Poisson distribution can accommodate; however, we consider only the case of truncation in this thesis. Furthermore, it is possible to consider a Poisson distribution with generic lower and upper truncation bounds, including the special cases of `left-truncation`, `right-truncation`, and `double-truncation`, but we specifically address only `zero-truncation`(from the left) in this thesis.
+
+The remainder of this thesis is structured as follows. In Section \ref{contributions} we clearly say what this research is trying to do. Next, we describe the framework to deal with  zero-truncation in the Poisson probability mass, cumulative distribution, quantile, and random number generation functions in Section \ref{meth22}. Subsequently, we introduce the zero-truncated Poisson regression model and discuss maximum likelihood estimation using numerical optimization in Section \ref{meth23}. These methods are extended to the zero-truncated negative binomial regression model in Section \ref{meth4}. We present simulation studies and real data analyses for all developed zero-truncated models in Section \ref{Simulation-Studies} and Section \ref{Real-Data-Analyses}, respectively. Finally, we conclude in Section \ref{conclusion} with a discussion and suggestions for future work.
+
+
+\newpage
+## Our Contributions {#contributions}
+
+The main contributions of this thesis are as follows.
+
+We first develop the required functions such as the probability mass, cumulative distribution, quantile, and random number generation functions, and we extend these to a regression setting so that data may be generated from a truncated Poisson regression model. In doing so, we rectify a flaw in the expression provided by @nadarajah2006. These authors offer an `R` package for calculating truncated distributions, but the process used relies on a methodology suited to continuous distributions, where there is zero probability mass at the boundary point. However, the left truncation point in a discrete distribution, such as the Poisson and negative binomial distributions, has positive probability mass, so the expression provided by the authors is not suitable for discrete distributions.
+
+We then implemented maximum likelihood estimation for all models, Poisson, truncated Poisson, negative binomial, and truncated negative binomial regression models— using a single wrapper function deployed with the quasi-Newton optimisation algorithm. Having established these estimation tools, we execute a simulation study by varying sample sizes, means, and number of covariates, comparing the normal Poisson, zero-truncated Poisson, negative binomial, and truncated negative binomial models under different data generating processes. We note all results to check the effectiveness of the models under different scenarios.
+    
+Finally, we did real data analysis for all four models. The analysis comprises the estimation of coefficients and comparison of models, residual diagnosis to test for the adequacy of the models, as well as the out-of-sample performance of the models using an 80/20 train–test split.
+
+# Methodology {#Methodology}
+
+In this chapter, the discussion is about four distributions and regression models used in this thesis: the Poisson distribution Section \ref{meth1}, the zero-truncated Poisson distribution Section \ref{meth2}, the negative binomial distribution Section \ref{meth3}, and the zero-truncated negative binomial distribution Section \ref{meth4}. For all cases, the description of the probability mass function, the regression equation using the `log link` [@mccullagh1989], and the maximum likelihood method used to estimate them are provided.
+
+## The Poisson Distribution and Poisson Regression {#meth1}
+
+The Poisson distribution is the starting point for count data. A random variable $Y$ has a Poisson distribution, with rate parameter $\lambda > 0$ if
+
+
+$$P(y = k) = \frac{e^{-\lambda} \lambda^k}{k!}, \quad k=0, 1 , 2 , \ldots \quad .$$
+
+
+The poisson distribution follows equidispersion (variance =mean). $\mathbb{E}(Y) = \operatorname{Var}(Y) = \lambda$. In the scalar case Poisson distribution, the maximum likelihood estimator of $\lambda$ is simply the sample mean; it automatically forms a closed form, so we don't need numerical optimization.
+
+While in the Poisson regression models, the conditional mean of $Yi$ given a covariate vector $xi$ through a `log link`,
+
+
+
+$$\log \mathbb{E}(Y_i \mid \mathbf{x}_i) = \mathbf{x}_i^\top \boldsymbol{\beta}, \qquad Y_i \mid \mathbf{x}_i \sim \text{Poisson}(\lambda_i = \exp\{\mathbf{x}_i^\top \boldsymbol{\beta}\}) .$$
+
+which guarantees $\lambda_i > 0$  for any real-valued linear predictor. The regression coefficients are estimated by maximising the log-likelihood using constrained numerical optimisation via the `L-BFGS-B` algorithm [@byrd1995], a limited-memory quasi-Newton method that permits box constraints on the parameters.
+
+## The Zero-Truncated Poisson Distribution and Regression {#meth2}
+
+When we have a research question that specifically deals with truncated counts- the correct model is the distribution of $Y$ given that $Y$ values are in the range $[a, b]$. There are three types of truncation: lower truncation support $\{a, a+1, \ldots\}$, upper truncation support $\{0, 1, \ldots, b\}$, and double truncation support $\{a,\ldots, b\}$. For the zero-truncated case, $a =1$ and $b=\infty$. The truncated probability mass function is 
+
+
+
+$$P(Y = y)\mid Y >0 = \frac{P(Y = y)}{P(Y >0)} = \frac{e^{-\lambda} \lambda^y /y!}{1-e^{-\lambda}}, \qquad y=1, 2, 3 \ldots \quad.$$
+
+Generally, when there is a lower limit $a$ and an upper limit $b$ and both limits include the values, at those points the doubly-truncated probability mass function is defined by
+
+$$f_Y(y; \lambda, a, b)=\frac{g(y; \lambda)}{G(b; \lambda) -G(a-1; \lambda)},$$
+For $a \le y \le b$, and zero otherwise, where $g(y; \lambda)$ and $G(y; \lambda)$ denote the corresponding untruncated Poisson probability mass function and cumulative distribution function, respectively. Thus, $f_Y(y; \lambda, a, b)$ can be computed entirely using the `R` functions `dpois` and `ppois`.
+
+After stating the truncated probability mass function, we move on to the truncated cumulative distribution function, which is derived from the summation of the truncated probability mass over its support. This is expressed by
+
+$$F_X(q;a,b,\lambda)= \frac{G\big(\max(\min(q,b),a-1);\lambda\big) - G(a-1;\lambda)}{G(b;\lambda) - G(a-1; \lambda)},$$
+where the nested maximum and minimum clamp $q$ falls in the truncation  range, such that $F_X(q) = 0$ if $q<a$ and $F_X(q) =1$ if $q \ge b$. For the zero-truncated case, where $a = 1$ and $b = \infty$, this simplifies to
+
+$$F_X(q; \lambda) = \frac{G(q; \lambda) - G(0; \lambda)}{1 - G(0; \lambda)} = \frac{G(q; \lambda) - e^{-\lambda}}{1 - e^{-\lambda}},$$
+
+since $G(a - 1; \lambda) = G(0; \lambda) = e^{-\lambda}$ and $G(\infty; \lambda) = 1$.
+
+The quantile function can be derived by inverting the above equation, whereby a value $p \in (0,1]$ is first mapped from the unit interval to the retained probability range and then passed through the inverse of the non-truncated quantile function $G^{-1}$:
+
+$$F_X^{-1}(p; a, b, \lambda)=G^{-1}\Big(G(a-1;\lambda) + p\big[G(b;\lambda) - G(a-1;\lambda)\big];\lambda\Big).$$
+
+This means that each of the three functions mentioned above is designed to take the whole set of optional arguments provided in their equivalent functions in \texttt{R} but are not provided by @nadarajah2006.
+
+### The Discrete Truncation Boundary Correction {#meth21}
+
+A famous cited reference paper for truncated discrete distributions, @nadarajah2006, gives the truncated denominator as G(b)-G(a), where G is the cumulative distribution function of the untruncated variable. This statement works well for continuous distributions where the single point has probability mass of zero, so it will be the same even if the boundary point is excluded or included. For discrete distributions, this expression doesn’t work as the boundary point has probability mass; as part of the correction in this thesis, the denominator is replaced with
+$\texttt{ppois}(b, \lambda) - \texttt{ppois}(a - 1, \lambda)$, i.e., the boundary is shifted to $a − 1$, which correctly includes the mass at $y=a$ in the truncation process. All internal computations are carried out on the log scale.
+
+### Density, Quantile, and Random Generation{#meth22}
+
+The five main functions were created in a way that followed the naming style of base R distribution functions: `dtruncpois(x, lambda, a, b, log = FALSE)` for the probability mass function, `ptruncpois(q, lambda, a, b, lower.tail = TRUE, log.p = FALSE)` for the cumulative distribution function,`qtruncpois(p, lambda, a, b, lower.tail = TRUE, log.p = FALSE)` for the quantile function, which was explained using the inverse of the non-truncated Poisson quantile function through a logarithmic scale identity; and `rtruncpois(n, lambda, a, b)` for generating random values. For the regression extension, `rtruncpois_reg(n, beta, X, a, b)` draws one truncated Poisson variable per row of the design matrix $\mathbf{X}$ with row-specific rate $\lambda_i =\exp(\mathbf{x}_i^\top \boldsymbol{\beta})$. Both `rtruncpois` and `rtruncpois_reg` generate random values by inverse transform sampling, with the aid of `qtruncpois`.
+
+### Maximum Likelihood Estimation{#meth23}
+  
+There are four negative log-likelihoods functions: `negloglike_pois` and `negloglike_truncpois` for the simple model and `negloglike_pois_reg` and `negloglike_truncpois_reg` for the regression model. All four have been wrapped into a common interface, `fit_pois(y, X, a, b, method="pois")`, where the `method` selects one of `pois`, `truncpois`, `pois_reg`, or `truncpois_reg`. In the truncated models, the observations that fall outside the range $[a,b]$ are dropped from $y$ and the number of dropped observations is reported. For the scalar model, the rate parameter is initialized at the mean of the count variable, whereas for the regression model, the intercept parameter is initialized at the mean of the count variable, and all slope coefficients are initially set to $0$. The estimation procedure uses the `L-BFGS-B` method [@byrd1995] where the Hessian is retained (`hessian = TRUE`), in order to calculate the standard errors from the Hessian matrix.
+
+## The Negative Binomial Distribution and Regression{#meth3}
+
+The Poisson distribution follows the equidispersion principle, $\operatorname{Var}(Y) = \mathbb{E}(Y)$. In real datasets, however, the data are often overdispersed, with variance greater than the mean, due to unobserved heterogeneity between observations. A convenient summary of this is the dispersion index, defined as the ratio of the variance to the mean.
+
+$$\text{DI} = \frac{\widehat{\operatorname{Var}}(Y)}{\widehat{\operatorname{E}}(Y)}$$
+which equals one under the equidispersed Poisson model. A value which is greater than one indicates overdispersion, for which the negative binomial model[@lawless1987] is the best choice, while a value less than one indicates underdispersion.
+
+The negative binomial distribution is typically parameterised by $r>0$, the number of successes, and a success probability $p \in [0,1]$. Under this parameterisation, the mean is given by $r(1-p)/p$. However, we prefer to work with an alternative parameterisation in terms of the size parameter $r$ and the mean $\mu$. This yields the following probability mass function
+
+
+$$P(Y=y)=\frac{\Gamma(y+r)}{\Gamma(r)\,y!} \cdot \left(\frac{r}{r+
+\mu}\right)^r \cdot \left(\frac{\mu}{r+\mu}\right)^y, \qquad y=0, 1, 2, \ldots\quad.$$
+
+which has $\mathbb{E}(Y) = \mu$ and $\text{Var}(Y) = \mu + \mu^2 / r$. The variance therefore always exceeds the mean, so the negative binomial can accommodate overdispersion. As $r \to \infty$, the negative binomial tends to Poisson with the same mean; $r$ can therefore be regarded as a measure of departure from equidispersion.
+
+
+The key advantage of this mean parameterisation is that it lends itself directly to negative binomial regression, by explicitly allowing the mean to be linked to covariates through log$\mu_i = \mathbf{x}_i^\top \boldsymbol{\beta}$, while the size parameter $r$ is estimated on the log scale. The function `negloglike_nb_reg(param, X, y)`, combines the vectors $β$ and $\log(r)$ into one vector param and uses `stats::dnbinom()` with the mu/size parameterization; the wrapper `fit_nb_reg()`, similarly to before, performs optimization using L-BFGS-B [@byrd1995] with a numerically computed Hessian.
+
+## The Zero-Truncated Negative Binomial Distribution and Regression {#meth4}
+The zero-truncated negative binomial distribution is the distribution of $Y \in [a, b]$, where the untruncated $Y$ follows a negative binomial distribution. The mass function of the zero-truncated negative binomial `dtruncnb(x, mu, size, a, b, log)` is the same as `dtruncpois`, where the `ppois()` is replaced with the `pnbinom()` function and the same $a-1$ correction is applied. Random variables are generated using the function `rtruncnb()`, and the regression extension uses the function  `rtruncnb_reg(n, beta, X, size, a, b)`.
+
+The maximum likelihood estimation for the truncated negative binomial regression model is done through `negloglike_truncnb_reg(param, X, y, a, b)`, where $\beta$ (regression parameters) and the log-dispersion parameter are estimated simultaneously, and the `fit_truncnb_reg(y, X, a, b)` that wraps this around in an `L-BFGS-B` optimizer just like for the rest of the three models. Because this model has one extra parameter than the truncated Poisson model, it is compared to the other two models using AIC and BIC measures. These measures add a penalty for the parameters. It is not compared using the log-likelihood measure.
+
+# Simulation Studies {#Simulation-Studies}
+
+This section discusses four simulation designs, each intended to capture the effects of each model with different data-generating processes. First, simulating from the Poisson and truncated Poisson without covariates and fitting to Poisson and truncated Poisson(Section \ref{simulation-poisson}). Second, simulating the data from Poisson regression and truncated Poisson regression and fitting to Poisson, zero-truncated Poisson regression, negative binomial, and zero-truncated negative binomial distribution(Section \ref{simulation-reg}). Third, simulating the data from negative binomial  regression and fitting to Poisson, zero-truncated Poisson regression, negative binomial, and Zero-truncated negative binomial distribution(Section \ref{simulation-nb}). The word "DGP" denotes the data-generating process used to simulate the data, and model results are compared with the true parameter values.
+
+##  Scalar Estimation: Poisson vs Truncated Poisson {#simulation-poisson}
+
+The first simulation design generates the scalar value either from the Poisson or truncated Poisson distribution for different sample sizes $n \in \{100, 250, 500\}$ and rate $\lambda \in \{1, 5, 10\}$. For each design pattern , both the Poisson and truncated model are fitted.  Each configuration is replicated $R = 50$ times with a constant random seed. The Poisson model is fitted to the entire sample values and evaluated only on the positive records . For Poisson and truncated Poisson model, we take the root mean squared error into account for result comparison. The results from both models are evaluated on the same subset of data for fair comparison. 
+
+Table~\ref{tab:sim-scalar} below shows the following information for each setting: sample size, lambda, DGP, selected model, mean parameter estimate, and mean error of each of the two models.
+
+\begin{table}[H]
+\centering
+\caption[Scalar simulation results for the Poisson data-generating process.]{Scalar simulation results across sample sizes $n$ and rate parameters $\lambda$, for both data-generating processes (DGP). \textit{prop.\ zero} is the mean proportion of zeros, \textit{Estimate} the mean estimated rate, and \textit{RMSE} the root-mean-square error, each averaged over $R = 50$ replications.}
+\label{tab:sim-scalar}
+\begin{tabular}{ccllrrr}
+\hline
+$n$ & $\lambda$ & DGP & Model & Prop.\ Zero & Estimate & RMSE \\
+\hline
+100 & 1  & Poisson & Poisson           & 0.37 & 0.99  & 0.57 \\
+100 & 1  & Poisson & Truncated Poisson & 0.35 & 0.95  & 0.17 \\
+250 & 1  & Poisson & Poisson           & 0.37 & 1.00  & 0.58 \\
+250 & 1  & Poisson & Truncated Poisson & 0.36 & 0.95  & 0.08 \\
+500 & 1  & Poisson & Poisson           & 0.37 & 0.99  & 0.56 \\
+500 & 1  & Poisson & Truncated Poisson & 0.37 & 0.99  & 0.04 \\
+100 & 5  & Poisson & Poisson           & 0.01 & 5.05  & 0.21 \\
+100 & 5  & Poisson & Truncated Poisson & 0.00 & 4.87  & 0.23 \\
+250 & 5  & Poisson & Poisson           & 0.01 & 4.94  & 0.10 \\
+250 & 5  & Poisson & Truncated Poisson & 0.01 & 5.09  & 0.14 \\
+500 & 5  & Poisson & Poisson           & 0.01 & 4.97  & 0.09 \\
+500 & 5  & Poisson & Truncated Poisson & 0.00 & 4.95  & 0.08 \\
+100 & 10 & Poisson & Poisson           & 0.00 & 9.89  & 0.33 \\
+100 & 10 & Poisson & Truncated Poisson & 0.00 & 9.91  & 0.32 \\
+250 & 10 & Poisson & Poisson           & 0.00 & 9.97  & 0.12 \\
+250 & 10 & Poisson & Truncated Poisson & 0.00 & 10.07 & 0.23 \\
+500 & 10 & Poisson & Poisson           & 0.00 & 9.92  & 0.11 \\
+500 & 10 & Poisson & Truncated Poisson & 0.00 & 9.96  & 0.08 \\
+100 & 1  & Truncated Poisson & Poisson           & 0.00 & 1.58  & 0.58 \\
+100 & 1  & Truncated Poisson & Truncated Poisson & 0.00 & 1.02  & 0.09 \\
+250 & 1  & Truncated Poisson & Poisson           & 0.00 & 1.59  & 0.59 \\
+250 & 1  & Truncated Poisson & Truncated Poisson & 0.00 & 0.98  & 0.06 \\
+500 & 1  & Truncated Poisson & Poisson           & 0.00 & 1.59  & 0.59 \\
+500 & 1  & Truncated Poisson & Truncated Poisson & 0.00 & 1.00  & 0.04 \\
+100 & 5  & Truncated Poisson & Poisson           & 0.00 & 5.14  & 0.19 \\
+100 & 5  & Truncated Poisson & Truncated Poisson & 0.00 & 5.00  & 0.12 \\
+250 & 5  & Truncated Poisson & Poisson           & 0.00 & 5.00  & 0.07 \\
+250 & 5  & Truncated Poisson & Truncated Poisson & 0.00 & 5.02  & 0.08 \\
+500 & 5  & Truncated Poisson & Poisson           & 0.00 & 5.11  & 0.12 \\
+500 & 5  & Truncated Poisson & Truncated Poisson & 0.00 & 4.98  & 0.07 \\
+100 & 10 & Truncated Poisson & Poisson           & 0.00 & 10.03 & 0.28 \\
+100 & 10 & Truncated Poisson & Truncated Poisson & 0.00 & 10.06 & 0.21 \\
+250 & 10 & Truncated Poisson & Poisson           & 0.00 & 9.94  & 0.24 \\
+250 & 10 & Truncated Poisson & Truncated Poisson & 0.00 & 9.95  & 0.14 \\
+500 & 10 & Truncated Poisson & Poisson           & 0.00 & 9.93  & 0.09 \\
+500 & 10 & Truncated Poisson & Truncated Poisson & 0.00 & 10.01 & 0.14 \\
+\hline
+\end{tabular}
+\end{table}
+
+The key result is clearly visible in the case where the data-generating process is the truncated Poisson and $\lambda$ = 1. The truncated model error shrinks as the sample size increases ($0.09$, $0.06$, $0.04$ for $n = 100, 250, 500$), but the Poisson model gives constant results even the sample size increases ($0.58$, $0.59$, $0.59$). If the data generation process and model selected are different, then the error doesn't shrink with the sample size. Therefore, it is a model misspecification bias rather than sampling noise.
+
+```{=latex}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,keepaspectratio]{Figures/sim_bias.png}
+\caption[Estimation error against sample size under a truncated data-generating process.]{Root mean squared error in estimating $\lambda$ against sample size, under a truncated Poisson data-generating process with $\lambda = 1$, with each \textit{RMSE} the root-mean-square error, averaged over $R = 50$ replications. The misspecified Poisson model's error stays roughly constant near $0.58$ as $n$ increases, reflecting irreducible bias, whereas the truncated Poisson model's error shrinks toward zero.}
+\label{fig:sim-bias}
+\end{figure}
+```
+
+Figure \ref{fig:sim-bias} illustrates that under a truncated data-generating process with $𝜆=1$, the misspecified Poisson model's error stays flat near $0.58$ even when $n$ increases, while the truncated model's error shrinks towards zero. An error that does not shrink as $n$ increases is the signature of model misspecification bias rather than sampling variability.
+
+## Regression Estimation under a Poisson and Truncated Poisson Data-Generating Process {#simulation-reg}
+
+The second simulation design provides the regression data for different sample sizes $n  \in \{100, 250, 500\}$ and different number of covariates $p \in \{1, 5, 10\}$. The covariates are produced as multivariate normal variables with pairwise correlation $0.3$ using the `MASS` package [@venables2002]. The design matrix $\mathbf{X}$ is equipped with a leading column of ones to represent the intercept. The coefficients, which are the values are created with $\beta_0$ =0.5 and $\beta_1, \dots, \beta_p \sim \mathrm{Uniform}(-1, 1)/\sqrt{p}$, and the counts are generated from the Poisson regression model, \[y_i \sim \text{Poisson}\left(\exp(\mathbf{x}_i^{\top}\boldsymbol{\beta_j})\right).\]
+
+The $\mathrm{Uniform}(-1, 1)$  draws are rescaled by $\frac{1}{\sqrt{p}}$  to keep the linear predictor $\mathbf{x}_i^\top \boldsymbol{\beta}$ on the measurable scale even when we assign different values to $p$. If we did not do this scaling, the linear predictors would get bigger as $p$ gets bigger. This would make it harder to estimate the values. The division of $\beta_j$ by $\sqrt{p}$ maintains the variance of the linear predictor constant for all values of  $p$, so that any discrepancy in performance is solely due to dimensionality.
+
+For each design pattern, we get data from Poisson and truncated Poisson regression and fitted to Poisson, Zero-truncated Poisson regression, negative binomial, and zero-truncated negative binomial distribution. In this design, we take each model's root-mean-squared error (RMSE) for comparison and average across $R=50$ replications per cell. The untruncated models, such as Poisson and negative binomial, are evaluated across only positive observations for fair result comparison.
+
+Table~\ref{tab:sim-reg-pois} and Table~\ref{tab:sim-reg-truncpois} below show the following information for each setting: the sample size, the number of covariates, the data-generating process (DGP), the selected model, and the mean error of each model.
+
+\begin{table}[H]
+\centering
+\caption[RMSE in recovering $\boldsymbol{\beta}$ under a Poisson Regression DGP.]{RMSE in recovering $\boldsymbol{\beta}$. Data are generated from a Poisson regression, and four models are fitted across sample sizes $n$ and numbers of covariates $p$. Each cell is the mean RMSE over $R = 50$ replications.} \label{tab:sim-reg-pois}
+\begin{tabular}{rrrrllr}
+\hline
+$n$ & $p$ & Prop\_Zero & DGP & Model & RMSE \\
+\hline
+100 & 1  & 0.24 & Poisson Regression & Poisson Regression & 0.23 \\
+100 & 1  & 0.21 & Poisson Regression & Truncated Poisson Regression & 0.11 \\
+100 & 1  & 0.23 & Poisson Regression & NB Regression & 0.06 \\
+100 & 1  & 0.25 & Poisson Regression & Truncated NB Regression & 0.10 \\
+250 & 1  & 0.24 & Poisson Regression & Poisson Regression & 0.19 \\
+250 & 1  & 0.21 & Poisson Regression & Truncated Poisson Regression & 0.05 \\
+250 & 1  & 0.21 & Poisson Regression & NB Regression & 0.05 \\
+250 & 1  & 0.23 & Poisson Regression & Truncated NB Regression & 0.05 \\
+500 & 1  & 0.21 & Poisson Regression & Poisson Regression & 0.18 \\
+500 & 1  & 0.21 & Poisson Regression & Truncated Poisson Regression & 0.04 \\
+500 & 1  & 0.22 & Poisson Regression & NB Regression & 0.02 \\
+500 & 1  & 0.22 & Poisson Regression & Truncated NB Regression & 0.04 \\
+100 & 5  & 0.23 & Poisson Regression & Poisson Regression & 0.13 \\
+100 & 5  & 0.23 & Poisson Regression & Truncated Poisson Regression & 0.11 \\
+100 & 5  & 0.20 & Poisson Regression & NB Regression & 0.06 \\
+100 & 5  & 0.24 & Poisson Regression & Truncated NB Regression & 0.11 \\
+250 & 5  & 0.22 & Poisson Regression & Poisson Regression & 0.14 \\
+250 & 5  & 0.21 & Poisson Regression & Truncated Poisson Regression & 0.06 \\
+250 & 5  & 0.22 & Poisson Regression & NB Regression & 0.05 \\
+250 & 5  & 0.22 & Poisson Regression & Truncated NB Regression & 0.06 \\
+500 & 5  & 0.22 & Poisson Regression & Poisson Regression & 0.12 \\
+500 & 5  & 0.22 & Poisson Regression & Truncated Poisson Regression & 0.04 \\
+500 & 5  & 0.22 & Poisson Regression & NB Regression & 0.03 \\
+500 & 5  & 0.22 & Poisson Regression & Truncated NB Regression & 0.04 \\
+100 & 10 & 0.19 & Poisson Regression & Poisson Regression & 0.11 \\
+100 & 10 & 0.19 & Poisson Regression & Truncated Poisson Regression & 0.11 \\
+100 & 10 & 0.22 & Poisson Regression & NB Regression & 0.10 \\
+100 & 10 & 0.21 & Poisson Regression & Truncated NB Regression & 0.12 \\
+250 & 10 & 0.22 & Poisson Regression & Poisson Regression & 0.09 \\
+250 & 10 & 0.23 & Poisson Regression & Truncated Poisson Regression & 0.06 \\
+250 & 10 & 0.21 & Poisson Regression & NB Regression & 0.06 \\
+250 & 10 & 0.23 & Poisson Regression & Truncated NB Regression & 0.06 \\
+500 & 10 & 0.21 & Poisson Regression & Poisson Regression & 0.10 \\
+500 & 10 & 0.21 & Poisson Regression & Truncated Poisson Regression & 0.04 \\
+500 & 10 & 0.21 & Poisson Regression & NB Regression & 0.04 \\
+500 & 10 & 0.22 & Poisson Regression & Truncated NB Regression & 0.05 \\
+
+\hline
+\end{tabular}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\caption[RMSE in recovering $\boldsymbol{\beta}$ under a  Truncated Poisson Regression DGP.]{RMSE in recovering $\boldsymbol{\beta}$. Data are generated from  a truncated Poisson regression, and four models are fitted across sample sizes $n$ and numbers of covariates $p$. Each cell is the mean RMSE over $R = 50$ replications.} \label{tab:sim-reg-truncpois}
+\begin{tabular}{rrrrllr}
+\hline
+$n$ & $p$ & Prop\_Zero & DGP & Model & RMSE \\
+\hline
+
+100 & 1  & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.22 \\
+100 & 1  & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.06 \\
+100 & 1  & 0.00 & Truncated Poisson Regression & NB Regression & 0.23 \\
+100 & 1  & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.09 \\
+250 & 1  & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.21 \\
+250 & 1  & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.05 \\
+250 & 1  & 0.00 & Truncated Poisson Regression & NB Regression & 0.22 \\
+250 & 1  & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.04 \\
+500 & 1  & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.23 \\
+500 & 1  & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.04 \\
+500 & 1  & 0.00 & Truncated Poisson Regression & NB Regression & 0.20 \\
+500 & 1  & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.03 \\
+100 & 5  & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.15 \\
+100 & 5  & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.07 \\
+100 & 5  & 0.00 & Truncated Poisson Regression & NB Regression & 0.15 \\
+100 & 5  & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.08 \\
+250 & 5  & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.13 \\
+250 & 5  & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.05 \\
+250 & 5  & 0.00 & Truncated Poisson Regression & NB Regression & 0.14 \\
+250 & 5  & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.06 \\
+500 & 5  & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.14 \\
+500 & 5  & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.04 \\
+500 & 5  & 0.00 & Truncated Poisson Regression & NB Regression & 0.14 \\
+500 & 5  & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.04 \\
+100 & 10 & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.11 \\
+100 & 10 & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.11 \\
+100 & 10 & 0.00 & Truncated Poisson Regression & NB Regression & 0.12 \\
+100 & 10 & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.10 \\
+250 & 10 & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.11 \\
+250 & 10 & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.06 \\
+250 & 10 & 0.00 & Truncated Poisson Regression & NB Regression & 0.10 \\
+250 & 10 & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.06 \\
+500 & 10 & 0.00 & Truncated Poisson Regression & Poisson Regression & 0.10 \\
+500 & 10 & 0.00 & Truncated Poisson Regression & Truncated Poisson Regression & 0.04 \\
+500 & 10 & 0.00 & Truncated Poisson Regression & NB Regression & 0.10 \\
+500 & 10 & 0.00 & Truncated Poisson Regression & Truncated NB Regression & 0.04 \\
+\hline
+\end{tabular}
+\end{table}
+
+From the two different data generation processes, the results show that handling overdispersion and handling truncation are two different problems. The parameters of the negative binomial DGP were chosen so that the simulated data have a comparable mean to the Poisson data but exhibit a higher degree of overdispersion. In the Poisson regression data, RMSE generally decreases as $n$ increases, and the negative binomial model gives the better results(lowest RMSE), although this does not mean that the data are truly overdispersed. In contrast, the Poisson model fitted only to $y>0$ remains more biased as it does not account for truncation. The difference becomes more evident as the truncated Poisson model is fitted to a truncated Poisson DGP; the RMSE value reduces as $n$ increases while the ordinary Poisson model has an RMSE of much higher order. Introducing a dispersion parameter alone does not resolve this problem: as the ordinary negative binomial model also works in the same way as the ordinary Poisson model with respect to truncation. The truncated negative binomial model, however, addresses both problems simultaneously -- truncation and overdispersion. It behaves similarly to the truncated Poisson model and also has decreasing RMSE. In general, it can be seen that overdispersion does not substitute modeling of truncation properly.
+
+## Regression Estimation under a Negative-Binomial Data-Generating Process {#simulation-nb}
+  
+  In the final scenario, the  negative binomial regression model is used to generate data using a fixed true value of the dispersion (or size) parameter  $r=2$, for $n \in \{100,250,500\}$ and $p \in \{1,2,5\}$, with $R=50$ replications in each cell. All three models are fitted: zero-truncated Poisson regression, negative binomial, and the zero-truncated negative Binomial Distribution model. The dispersion parameter for the two negative binomial distributions is also included in the results.
+
+Table~\ref{tab:sim-nb-dgp} reports RMSE and dispersion recovery for the final scenario, where data are generated from a negative binomial regression with true dispersion $r = 2$(for $n \in \{100, 250, 500\}$, $p \in \{1, 2, 5\}$, and $R = 50$ replications per cell), fitting all three models.
+
+\begin{table}[H]
+\centering
+\caption[RMSE and dispersion recovery under a Truncated NB Regression DGP.]{RMSE in recovering $\boldsymbol{\beta}$, and mean estimated dispersion parameter $\hat{r}$ (column Mean\_Size), for three fitted models -- truncated Poisson regression, negative binomial (NB) regression, and truncated NB regression -- when data are generated from a negative binomial regression with true dispersion $r = 2$, across sample sizes $n \in \{100, 250, 500\}$ and number of covariates $p \in \{1, 2, 5\}$, based on $R = 50$ replications per cell. Blank entries in the Mean\_Size column correspond to the truncated Poisson model, which has no dispersion parameter to estimate.} \label{tab:sim-nb-dgp}
+\begin{tabular}{rrlrr}
+\hline
+$n$ & $p$ & Model & RMSE & Mean\_Size \\
+\hline
+100 & 1 & Truncated Poisson Regression & 0.17 &  \\
+100 & 1 & NB Regression & 0.30 & 6617.73 \\
+100 & 1 & Truncated NB Regression & 0.15 & 3.07 \\
+250 & 1 & Truncated Poisson Regression & 0.15 &  \\
+250 & 1 & NB Regression & 0.35 & 7.75 \\
+250 & 1 & Truncated NB Regression & 0.07 & 2.60 \\
+500 & 1 & Truncated Poisson Regression & 0.15 &  \\
+500 & 1 & NB Regression & 0.31 & 4420.31 \\
+500 & 1 & Truncated NB Regression & 0.06 & 2.17 \\
+100 & 2 & Truncated Poisson Regression & 0.15 &  \\
+100 & 2 & NB Regression & 0.26 & 72.37 \\
+100 & 2 & Truncated NB Regression & 0.14 & 5.45 \\
+250 & 2 & Truncated Poisson Regression & 0.14 &  \\
+250 & 2 & NB Regression & 0.26 & 2219.07 \\
+250 & 2 & Truncated NB Regression & 0.07 & 2.21 \\
+500 & 2 & Truncated Poisson Regression & 0.14 &  \\
+500 & 2 & NB Regression & 0.26 & 9.50 \\
+500 & 2 & Truncated NB Regression & 0.06 & 2.33 \\
+100 & 5 & Truncated Poisson Regression & 0.14 &  \\
+100 & 5 & NB Regression & 0.19 & 6621.24 \\
+100 & 5 & Truncated NB Regression & 0.13 & 2.73 \\
+250 & 5 & Truncated Poisson Regression & 0.11 &  \\
+250 & 5 & NB Regression & 0.18 & 93.87 \\
+250 & 5 & Truncated NB Regression & 0.07 & 2.38 \\
+500 & 5 & Truncated Poisson Regression & 0.10 &  \\
+500 & 5 & NB Regression & 0.19 & 8.31 \\
+500 & 5 & Truncated NB Regression & 0.06 & 2.50 \\
+\hline
+\end{tabular}
+\end{table}
+
+With the coefficient recovery, the truncated binomial model outperforms the other two 
+in terms of RMSE, being the smallest in every row. For example, for $n=500$ and $p=1$, the RMSE for the truncated negative binomial is $0.06$, $0.15$ for the truncated Poisson, and $0.31$ for the plain NB model. The truncated Poisson performs poorly due to the lack of consideration of the extra dispersion, while the plain NB model is also not performing well because of ignoring the truncation issue. Thus, both types of misspecification negatively affect the quality of coefficient estimation.
+
+Secondly, the dispersion estimates show a  huge difference between the two negative binomial models, while the truncated Poisson model has no dispersion parameter to estimate, which is why its entries in the mean_size column are left blank. The plain NB model poorly estimates the dispersion parameter, with the mean estimates varying from $7.75$ to $6621.24$, which is far from the real value of $2$. Therefore, without considering the effect of truncation on the data, the model misinterprets the extra dispersion caused by truncation. Finally, the truncated NB model estimates are more stable and closer to the true value, especially with the increase of $n$.
+
+# Real Data Analyses {#Real-Data-Analyses}
+
+In this section, the models that are created in Section \ref{Methodology} are tested on real datasets to check various aspects of model performance. Three datasets are used for this purpose. The First dataset, described in Section \ref{recreationdata}, is a survey of households who took recreation boating trips to Lake Summerville in Texas. 
+For this application, only the effects of truncation are considered, through the fitting of the Poisson and truncated Poisson regression models. Specifically, the Poisson regression model is fitted to the whole data set and the truncated Poisson regression is fitted to a restricted subsample of positive counts. This allows us to examine the effect of truncation caused by conditioning to positive values in a case where zeros can be observed, but researchers may be specifically interested in questions about the subgroup with non-zero counts. 
+
+For the other two applications, the effects of departures from the assumption of equidispersion are also examined, and considered jointly along with the effects of truncation in cases where zeros are not observed at all. This is achieved by fitting the Poisson and truncated Poisson regression models, along with our extensions to negative binomial and truncated negative binomial regression, in two cases where counts of zero are structurally impossible.
+
+The second dataset, described in Section \ref {azdrg112}, records hospital length of stay, a quantity that is conceptually always at least one day, but for which the mean count is considerably larger than the recreation demand data. In the third dataset, described in Section \ref{Illegaldata}, we use the counts of illegal immigrants captured by the police, in which a zero outcome is again structurally impossible. In this case, the truncation correction is large, so that the truncated and non-truncated  coefficient estimates differ substantially. Coupled with the effects of overdispersion, the truncated negative binomial regression model is selected via information criteria in both cases. Finally, Sections \ref{Coefficient} to \ref{residual} then report on coefficient estimation and variable selection, residual diagnostics, and (in the case of the recreation demand data set only) out-of-sample cross-validation results.
+
+## Background to the Data
+
+In this section we provide overviews of the three data sets: recreation demand in Section \ref{recreationdata}, hospital length of stay in Section \ref{azdrg112}, and illegal immigration in Section \ref{Illegaldata}.
+
+### Recreation Demand Data {#recreationdata}
+
+The first empirical data set considered in Section \ref{recreationdata} concerns recreational demand. It consists of survey data on the the number of recreational boat outings undertaken by $n = 659$ households to visit a Lake Summerville in Texas, along with seven covarites $p=7$: perceived quality of the location (\texttt{quality}, involvement in skiing (\texttt{ski}), household income (\texttt{income}), payment of any user fee (\texttt{userfee}), cost of travelling to the actual location (\texttt{costC}), cost of travelling to the alternative location (\texttt{costS}), and travel time cost (\texttt{costH}). The data are available in the \texttt{AER} `R` package under the name \texttt{RecreationDemand} and are documented by Kleiber and Zeileis (2008) in the package accompanying their book Applied Econometrics with `R` [@kleiber2008]. The data have also been used to illustrate count-data regression methods [@zeileis2008].
+
+A notable feature of this dataset, $417$ of the $659$ households($63.3\%$) report zero trips - in fact ,many members never visited the site that is being described. The mean is $2.244$, and the measure of dispersion (variance/mean) is $17.643$ for the whole sample and $13.806$ for the sample where $trips>0$, meaning that there is a very high level of overdispersion in either of those cases.
+
+To highlight the benefits of zero-truncated Poisson and zero truncated negative binomial regression model, we take the reduced form of data restricted to positive counts that they at least made one trip. The above constraint leads to a sample where the response variable is made up of only positive counts and fits into a sampling scheme that is common in on-site recreation surveys since only visitors to the recreation site are observed. On-site surveys have been a major source of inspiration for zero-truncated count regression analysis since non-visitors are not present in the sampling scheme. Other instances of the same include medical research involving the length of stay by patients in hospitals, where only patients who visited the hospitals are accounted for, quality control studies where only defective products are included in the count, or ecological studies where only the parasites found on infected organisms are counted. It should be noted that the RecreationDemand dataset was not obtained from an on-site study. However, by conditioning on positive counts, a proper sample is obtained to demonstrate zero-truncated Poisson regression analysis.
+
+```{=latex}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,keepaspectratio]{Figures/rd_hist2.png}
+\caption[Distribution of trip counts, full and restricted samples.]{Distribution of trip counts for the Recreation Demand data: the full sample ($n = 659$) including the 417 households with zero trips (top), and the restricted subsample conditioned on a positive count ($\text{trips} > 0$, $n = 242$) (bottom).}
+\label{fig:rd-hist}
+\end{figure}
+```
+
+### Arizona DRG 112 Length-of-Stay Data {#azdrg112}
+
+The second dataset, described in the section \ref{azdrg112}, gives us information about the length of stay (los) in days of $n = 1,798$ Arizona patients admitted under diagnosis-related group 112 (a cardiovascular procedure group)[@hilbe2011], together with three covariates($p=3$)- gender, admission type (type1: urgent/emergency versus elective), and an indicator for age over 75 (age75). It is available in the `R` package COUNT [@hilbe2011] under the name `azdrg112`. The count will not be zero, as every patient will stay at least one day in hospital. This dataset has a different situation from the recreation data. The mean is $4.85$ days, with the dispersion index(variance/mean) of $2.88$, indicating overdispersion, which is why the negative binomial models improve on the Poisson family even though,as show below, the truncation correction itself is numerically small.
+ 
+In this  modelling scenarios where Y=0 is structurally impossible. The key thing to illustrate here is that a)it is conceptually correct to use a zero-truncated model instead of Poisson and conceptually correct to use a zero-truncated negative binomial instead of negative binomial, b)the truncated and untruncated estimates are identical when the mean value is large. c)this numerical identical values are weaker in the negative binomial model due to overdispersion .
+ 
+### Illegal Immigrants Data {#Illegaldata}
+
+The third dataset described in Section \ref{Illegaldata} records the number of times an illegal immigrant was captured by the police [@bohning2009]. The data were provided as supplementary material to that paper. In this case, police only have data on immigrants they capture; so a count of zero is impossible. Some immigrants are either deported after capture or are never captured again, giving a count of one; while others stay in the country and are captured again, so they may have a count more than one. The covariates include their gender, whether they are $>40$ years old, a series of dummy variables representing their nationality, and the reason for their arrest (illegal immigrant or some other reason). For this dataset, like length of stay data, a zero count is impossible due to the sampling design, so the models of truncation are right, although the mean count is very small here, so the correction is large. The dataset consists of $1880$ individual's data($n=1880$). The mean count is $1.162$, and the dispersion index is $0.201$; thus, the data are underdispersed.
+
+The table~\ref{tab:covariate-count} summarizes the distribution of arrest count by levels of each covariate. The data is dominated by individuals in the older age group, is predominantly male, and is drawn largely from North Africa, while the majority were detained for other reasons besides being illegal immigrants.The same table shows that most individuals were apprehended only once, with only a very small number of individuals apprehended three or more times.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrrrr}
+\hline
+Covariate & 1 & 2 & 3 & 4 & 5 & 6 & Total \\
+\hline
+$\leq$40 years      & 105  & 6   & 0  & 0  & 0 & 0 & 111  \\
+$>$40 years         & 1540 & 177 & 37 & 13 & 1 & 1 & 1769 \\
+Female              & 366  & 24  & 6  & 1  & 1 & 0 & 398  \\
+Male                & 1279 & 159 & 31 & 12 & 0 & 1 & 1482 \\
+Turkey              & 90   & 3   & 0  & 0  & 0 & 0 & 93   \\
+North Africa        & 838  & 146 & 28 & 9  & 1 & 1 & 1023 \\
+Rest of Africa      & 229  & 11  & 3  & 0  & 0 & 0 & 243  \\
+Surinam             & 63   & 1   & 0  & 0  & 0 & 0 & 64   \\
+Asia                & 272  & 9   & 1  & 2  & 0 & 0 & 284  \\
+America, Australia  & 153  & 13  & 5  & 2  & 0 & 0 & 173  \\
+Other reason        & 1421 & 154 & 32 & 12 & 1 & 1 & 1621 \\
+Being illegal       & 224  & 29  & 5  & 1  & 0 & 0 & 259  \\
+\hline
+\end{tabular}
+\caption[Distribution of apprehension counts by covariate level.]{Distribution of apprehension counts by covariate level. The numbered columns give the number of individuals with that apprehension count; the Total column gives the number of individuals at each covariate level.}
+\label{tab:covariate-count}   
+\end{table}
+
+## Coefficient Estimates and Variable / Model Selection{#Coefficient}
+
+The four models, such as Poisson, truncated Poisson ($a=1$), negative binomial, and truncated negative binomial, were tested with real datasets using `fit_pois`, `fit_nb_reg` and `fit_truncnb_reg` function. All four models are compared using log-likelihood, AIC, and BIC. From this, AIC and BIC are used for model selection because the models differ in the number of free parameters. Significance testing for coefficients is performed using the  t-statistic approach with a $5\%$ significance level for both Poisson and truncated Poisson regressions. Stepwise regression, that is, removing the weakest covariate and refitting, is performed for the truncated Poisson model.
+
+### Recreation Demand Data
+
+In the first, both models are fitted to the full sample of $n=659$ households, including the $417$ zero trips; since the untruncated models allow for zeros whereas the truncated models doesn't support it, we tested every models on only positive values. In the latter, we select the important predictors using the step wise procedure, where the insignificant variables are deleted one at a time, and the model is re-estimated. The table~\ref{tab:rec-comparison} below tests all the models on log likelihood, AIC, and BIC values. Since the dispersion index is very large ($17.643$) for the full sample and $13.806$ for the restricted subsample, both far above one, the negative binomial model is preferred over the Poisson model.
+\begin{table}[H]
+\centering
+\caption[Model comparison for the Recreation Demand data.]{Model comparison for the Recreation Demand data. The models are scored on the positive observations ($trips > 0$). Lower AIC and BIC indicate better fit after penalising model complexity.}
+\label{tab:rec-comparison}
+\begin{tabular}{lrrr}
+\hline
+Model & Log-likelihood & AIC & BIC \\
+\hline
+Poisson GLM              & $-1262.63$ & $2509.27$ & $2481.35$ \\
+Truncated Poisson        & $-1017.25$ & $2022.51$ & $2001.58$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The truncated Poisson model outperforms the Poisson model, having the lowest AIC and BIC values. Both the models are compared on the same restricted sample for a fair comparison. This confirms that conditioning on positive values is exactly the kind of truncation the truncated models are designed to account for.
+
+Table~\ref{tab:rec-coef} show the coefficient estimates for the Poisson and truncated Poisson models.
+
+\begin{table}[H]
+\centering
+\caption[Coefficient estimates for the Recreation Demand data.]{Estimated coefficients, with $p$-values, for the Poisson and truncated Poisson models fitted to the Recreation Demand data. The truncated model is the reduced specification obtained after \texttt{costC} and \texttt{quality} were removed by stepwise selection.}
+\label{tab:rec-coef}
+\begin{tabular}{lrr}
+\hline
+Predictor & Poisson & Truncated Poisson \\
+\hline
+(Intercept) & $0.5269$ ($<0.001$)  & $2.3507$ ($<0.001$) \\
+quality     & $0.4673$ ($<0.001$)  & $0.0161$ ($0.5017$) \\
+skiyes      & $0.7234$ ($<0.001$)  & $0.5064$ ($<0.001$) \\
+income      & $-0.1944$ ($<0.001$) & $-0.1092$ ($<0.001$) \\
+userfeeyes  & $0.8186$ ($<0.001$)  & $0.5571$ ($<0.001$) \\
+costC       & $-0.0068$ ($<0.001$)  & $0.0024$ ($0.5619$) \\
+costS       & $-0.0416$ ($<0.001$) & $-0.0366$ ($<0.001$) \\
+costH       & $0.0370$ ($<0.001$)  & $0.0248$ ($<0.001$) \\
+\hline
+\end{tabular}
+\end{table}
+
+In the Poisson GLM, all covariates are important at the $5\%$ level,  but in the full truncated Poisson model, two covariates -- \texttt{quality} and \texttt{costC} -- are not significant. After stepwise selection, the model is refitted with five covariates. The AIC[$2022.51$] and BIC[$2001.58$] value of the five-covariate model shows improvements compared to the full seven-covariate model (AIC = $2509.27$, BIC = $2481.35$), indicating that the dropped variables are not only individually insignificant but jointly unhelpful by an information criterion standard.
+
+#### Residual Diagnostics {#residual}
+
+Residual diagnostics are only performed for the Recreation Demand data, since in this dataset the comparison between a misspecified and a correctly specified model  evaluated on the same observations. For the Poisson and truncated Poisson models , 
+the Pearson residual is $r_i = (y_i - \hat{y}_i) / \sqrt{\hat{y}_i}$ was calculated on the positive observations, together with the summary of chi-squared statistics: the chi-squared statistic $X^2 = \sum_{i=1}^{n} r_i^2$ and the mean absolute Pearson residual. 
+
+Figure~\ref{fig:rd-obsfit} presents the plots of fitted versus observed counts, and residuals versus fitted values are provided for both models.
+
+
+```{=latex}
+\begin{figure}[H] 
+\centering 
+\includegraphics[width=\textwidth,keepaspectratio]{Figures/plot1.png} 
+\caption[Observed versus fitted trip counts, Recreation Demand data.]{Observed versus fitted trip counts on the restricted sample ($n = 242$), for the Poisson model refitted to the positive observations (left) and the truncated Poisson model (right). The dashed line indicates perfect prediction.} 
+\label{fig:rd-obsfit} 
+\end{figure}
+```
+
+In both cases, it can be seen that the overall trend of the data is captured by the models, with the points being close to the central diagonal line at low values of trip counts. But at the higher values, the models deviate from the diagonal line and tend to underestimate the count values. The truncated Poisson graph points are closer to the $45$ degree line compared to the un-truncated Poisson model graph, indicating an improvement in model fitting after truncation correction.
+
+Figure~\ref{fig:rd-resid} presents the Pearson residuals plotted against fitted values for both models, providing a further check on model adequacy beyond the observed-versus-fitted comparison above.
+
+```{=latex}
+\begin{figure}[H] 
+\centering 
+\includegraphics[width=\textwidth,keepaspectratio]{Figures/plot2.png} 
+\caption[Pearson residuals against fitted values, Recreation Demand data.]{Pearson residuals against fitted values on the restricted sample ($n = 242$), for the Poisson model refitted to the positive observations (left) and the truncated Poisson model (right). The dashed line marks zero.} 
+\label{fig:rd-resid} 
+\end{figure}
+```
+
+
+There is no clear pattern in the residuals plot for either of the models, and they seem to be randomly scattered around zero, which implies that there is no problem with lack 
+of fit in either model on this restricted sample data. The overall residual behaviour is similar between the Poisson and Truncated Poisson models.
+
+ \begin{table}[H]
+\centering
+\caption[Residual diagnostics, Recreation Demand data.]{Residual diagnostics for the Recreation Demand data, evaluated on the positive observations ($y > 0$, $n = 242$). Both models are scored on the same observations, so the comparison is fair.} \label{tab:rec-residuals}
+\begin{tabular}{lrr}
+\hline
+Metric & Poisson & Truncated Poisson \\
+\hline
+Mean $|$Pearson residual$|$ & $2.1312$   & $1.7904$  \\
+Chi-squared statistic       & $3788.25$  & $1787.66$  \\
+RMSE                        & $10.0517$  & $8.3275$   \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:rec-residuals} confirms that the truncated Poisson model outperforms the Poisson model across all the residual diagnostics considered. The mean Pearson residual is lower in the case of the truncated Poisson model($1.7904$) compared to the Poisson one ($2.1312$), and also the chi-square value is lower($1787.66$)versus ($3788.25$), which means that, after truncation is taken into account, the model's fit has improved significantly. The RMSE value is again lower in the first case ($8.3275$) in comparison with the second ($10.0517$). All three residuals test confirms that the truncated Poisson model has a better fit than the Poisson model, along with the comparison of AIC and BIC values in Table~\ref{tab:rec-comparison}.
+
+
+#### Cross-Validation / Train–Test Split Results {#Cross-Validation}
+
+
+
+Each dataset was split into an $80\%$ training set and a $20\%$ held-out test set (seed=$123$). The Poisson and truncated Poisson models were estimated on the training data set only, and then Pearson residuals and the chi-squared statistic were calculated for the training and test data sets using the coefficients from the training data set.
+
+\begin{table}[H]
+\centering
+\caption[Train/test diagnostics, Recreation Demand data.]{Train/test diagnostics for the Recreation Demand data, using an 80/20 split. Both models are fitted on the training set and evaluated on the positive observations of each set.} \label{tab:rec-traintest}
+\begin{tabular}{llrrr}
+\hline
+Set & Model & $n$ $(y>0)$ & Mean $|$Pearson res.$|$ & Chi-squared \\
+\hline
+Train & Poisson   & $196$ & $2.1810$  & $3232.78$       \\
+Train & Truncated & $196$ & $1.8234$  & $1531.51$  \\
+Test  & Poisson   & $46$ & $2.0322$ & $338.71$  \\
+Test  & Truncated & $46$  & $1.8409$  & $270.7$   \\
+\hline
+\end{tabular}
+\end{table}
+
+The truncated model performs well on the training set and held-out test set; its chi-squared statistics remain lower than the Poisson model's on the test set ($270.7$ vs $338.71$), and its mean absolute Pearson residuals are also lower than the Poisson model's ($1.8409$ vs $2.0322$). The results tells that the truncated model has generalisation to new unseen households data.
+
+###  Arizona DRG 112 Data
+
+Unlike the recreation dataset, `azdrg112` doesn't give any sample restriction, as the length of stay will always be bounded away from zero and strictly no zeros. All four models are fitted to the full data($n=1798$), and there is no need to question whether truncation matters or not- here truncation is the theoretically correct one. The dispersion index is $2.876$ indicate moderate overdispersion, which is why the negative binomial models improve on the Poisson family even though, as show below, the truncation correction itself is numerically small.
+
+The Table~\ref{tab:Arizona DRG 112-comparison} compares the models with different criteria on the Arizona DRG 112 Data.
+
+\begin{table}[H]
+\centering
+\caption[Model comparison for the Arizona DRG 112 data.]{Model comparison for the Arizona DRG 112 Data. The Poisson and truncated Poisson give almost identical fits, reflecting the negligible truncation correction when the mean is large. Lower AIC and BIC indicate better fit.} \label{tab:Arizona DRG 112-comparison}
+
+\begin{tabular}{lrrr}
+\hline
+Model & Log-likelihood & AIC & BIC \\
+\hline
+Poisson GLM              & $-4585.27 $ & $9162.55$  & $9140.57$  \\
+Truncated Poisson        & $-4546.58 $ & $9085.16$ & $9063.18$  \\
+Negative Binomial        & $-6198.32 $ & $12386.65$  & $12359.17$   \\
+Truncated Neg. Binomial  & $-4177.06 $ & $8344.13$   & $8316.66$   \\
+\hline
+\end{tabular}
+\end{table}
+
+The correction value between the Poisson model and the zero-truncated model is evaluated through$\log(1 - \exp(-\lambda)$ by sample mean. For `azdrg112`, $\log(1 - \exp(-\lambda)$ = $−0.00786$, already suggesting a small correction. The truncated model achieves a modestly higher log-likelihood than the untruncated models and correspondingly lower AIC and BIC. Since mean(y) is large, the correction is small close to zero, so the truncated and untruncated Poisson models give similar estimates. The truncated negative binomial model achieves the best result when compared to all four models. In this dataset,the effect of over-dispersion is more important for the purpose of fitting a model rather than the effect of truncation. However, these are two different problems, and the truncated negative binomial model fits the data perfectly since it handles the over-dispersion and truncation simultaneously.
+
+The Table~\ref{tab:pois-trunc-coef} shows the coefficient estimates for the Poisson and truncated Poisson models.
+
+\begin{table}[h]
+\centering
+\caption{Coefficient estimates, with $p$-values in parentheses, for the Poisson and truncated Poisson regression models. All coefficients are significant at the $0.1\%$ level.}
+\label{tab:pois-trunc-coef}
+\begin{tabular}{lrr}
+\hline
+Predictor & Poisson & Truncated Poisson \\
+\hline
+(Intercept) & $1.1822$  ($<0.001$) & $1.1267$  ($<0.001$) \\
+gender      & $-0.1475$ ($<0.001$) & $-0.1546$ ($<0.001$) \\
+type1       & $0.6280$  ($<0.001$) & $0.6824$  ($<0.001$) \\
+age75       & $0.1298$  ($<0.001$) & $0.1357$  ($<0.001$) \\
+\hline
+\end{tabular}
+\end{table}
+
+The estimates are broadly similar across both models, with all four coefficients remaining close in sign and magnitude. The largest predictor among both models is type1, while gender shows the smallest, negative in both cases. Since the two estimates are similar, We can conclude that the truncation correction is not having much impact on the fitted values for this dataset.
+
+The Table~\ref{tab:nb-trunc-coef} shows the coefficient estimates for the negative binomial and truncated negative binomial models.
+
+\begin{table}[h]
+\centering
+\caption{Coefficient estimates, with $p$-values in parentheses, for the negative binomial and truncated negative binomial regression models. All coefficients are significant at the 0.1\% level.}
+\label{tab:nb-trunc-coef}
+\begin{tabular}{lrr}
+\hline
+Predictor & Neg. Binomial & Truncated Neg. Binomial \\
+\hline
+(Intercept) & $1.1860$  ($<0.001$) & $1.0504$  ($<0.001$) \\
+gender      & $-0.1469$ ($<0.001$) & $-0.1659$ ($<0.001$) \\
+type1       & $0.6264$  ($<0.001$) & $0.7367$  ($<0.001$) \\
+age75       & $0.1199$  ($<0.001$) & $0.1307$  ($<0.001$) \\
+\hline
+\end{tabular}
+\end{table}
+
+In this table~\ref{tab:nb-trunc-coef}, the estimates difference are more noticeable than in the Poisson case, particularly for the intercept. The estimates differ more noticeably here than in the Poisson case, particularly for the intercept ($1.1860$ vs. $1.0505$) and type1 ($0.6263$ vs $0.7367$). This difference between the truncated and non truncated negative binomial suggests that the truncation correction has a greater impact once over-dispersion is accounted for, compared to the Poisson models.
+
+### Illegal Immigrants Data 
+
+In this dataset, having zero count is not possible, and the mean value is small; therefore, the truncation correction is expected to be substantial. For the Poisson model, the correction is evaluated as $\log(1 - \exp(-\hat\lambda_i))$ for each observation $i$, based on the fitted mean $\hat\lambda_i = \exp(\mathbf{x}_i^\top\hat{\boldsymbol\beta})$; for the illegal immigrants data, this correction ranges from $-0.514$ to $-0.337$ which is consistent with a much higher adjustment than the one in the Arizona DRG 112 dataset. The correction in the negative binomial model, on the other hand, is a function of the fitted mean and of the dispersion parameter $\hat r$, and is evaluated as $\log\!\left(1 - \left(\frac{\hat r}{\hat r + \hat\mu_i}\right)^{\hat r}\right)$; this yields a very similar range of $-0.514$ to $-0.337$ for this dataset, indicating that the truncation adjustment is comparably large under both models. In the following, we consider the goodness-of-fit measures using the information criteria, and examine the coefficient estimates.
+
+\begin{table}[H]
+\centering
+\caption[Model comparison for the Illegal Immigrants Data.]{Model comparison for the Illegal Immigrants Data. The two truncated models dramatically outperform the untruncated models, reflecting the large truncation correction when the mean count is small; the truncated negative binomial is selected as best by both criteria. Lower AIC and BIC indicate better fit.} \label{tab:immigrant-comparison}
+
+\begin{tabular}{lrrr}
+\hline
+Model & Log-likelihood & AIC & BIC \\
+\hline
+Poisson GLM              & $-2096.38$ & $4176.76$ & $4132.44$ \\
+Truncated Poisson        & $-854.49$  & $1692.99$ & $1648.67$ \\
+Negative Binomial        & $-2096.42$ & $4174.84$ & $4124.99$ \\
+Truncated Neg. Binomial  & $-840.00$  & $1661.99$ & $1612.14$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The two truncated models show a great improvement over their non-truncated versions. This difference is directly caused by the small mean value(mean = $1.162$); the non-truncated models give the probability to the zero class, so that correction for that omission makes a large difference. In contrast, the Arizona data had a very large mean value such that it rendered the same correction negligible. The negative binomial truncated model achieves the smallest AIC and BIC value and it is regarded as the best choice, but the truncated Poisson model has a small difference to the truncated negative binomial model. So, for these data, the correction for truncation is the critical factor in modelling, with the extra dispersion parameter of the negative binomial being a secondary issue.
+ 
+Having established that the truncated negative binomial is the best choice, now we will examine the estimated covariate effects.The table~\ref{tab:all-models-immigrants} reports the estimated coefficients from all four models.
+
+\begin{table}[h]
+\centering
+\caption{Estimated coefficients, with $p$-values in parentheses, from the Poisson, truncated Poisson, negative binomial, and truncated negative binomial models for the immigrants dataset.}
+\label{tab:all-models-immigrants}
+\begin{tabular}{lrrrr}
+\hline
+Predictor & Poisson & Truncated Poisson & NB & Truncated NB \\
+\hline
+(Intercept)          & $0.0041$  ($0.971$) & $-2.6340$ ($<0.001$) & $0.0040$  ($0.972$) & $-3.3273$ ($<0.001$) \\
+Male             & $0.0440$  ($0.414$) & $0.3529$  ($0.030$)  & $0.0440$  ($0.414$) & $0.3611$  ($0.042$)  \\
+age40>40 years       & $0.0879$  ($0.358$) & $0.9816$  ($0.016$)  & $0.0883$  ($0.356$) & $1.0077$  ($0.019$)  \\
+Illegal-Being illegal & $0.0043$  ($0.945$) & $0.0287$  ($0.859$)  & $0.0044$  ($0.944$) & $0.0560$  ($0.760$)  \\
+Nation-North Africa   & $0.0832$  ($0.202$) & $0.5366$  ($0.004$)  & $0.0831$  ($0.203$) & $0.5715$  ($0.005$)  \\
+Nation-Rest of Africa & $-0.0521$ ($0.541$) & $-0.5698$ ($0.055$)  & $-0.0522$ ($0.540$) & $-0.5841$ ($0.063$)  \\
+Nation-Surinam        & $-0.0970$ ($0.479$) & $-1.9947$ ($0.049$)  & $-0.0973$ ($0.478$) & $-2.0158$ ($0.050$)  \\
+Nation-Asia           & $-0.0648$ ($0.430$) & $-0.7472$ ($0.012$)  & $-0.0651$ ($0.428$) & $-0.7577$ ($0.016$)  \\
+\hline
+\end{tabular}
+\end{table}
+
+The effect of the truncation correction on the coefficients is instantly visible in Table~\ref{tab:all-models-immigrants}. The Poisson and negative binomial estimates are similar to one another because the negative binomial acts as Poisson due to lack of over-dispersion, and both models have huge difference from the truncated models. The truncated Poisson coefficients have higher magnitude than the untruncated model: for instance, the effect of age increases from $0.088$ to $0.982$, and the estimate for North African nationality increases from $0.083$ to $0.537$. The results of the truncated Poisson and negative binomial are similar to each other. The coefficient estimates therefore confirm that ignoring the truncation distorts the estimated effect of each covariate on the outcome. None of the predictors are significant in Poisson or negative binomial models (all $p>0.05$), but most become significant after truncation, except the illegal arrest indicator and the Rest of Africa nationality variable, which stay non-significant in both truncated models.
+
+# Conclusions {#conclusion}
+
+This thesis deployed the zero-truncated Poisson distribution and its regression extension. A discreteness truncation boundary flaw in a popular reference paper was recognized and fixed, and the model was further generalized into the zero-truncated negative binomial distribution that accommodates overdispersion. Then the model undergoes simulation studies with different scenarios and real data analysis. Initially, the truncated data is passed to the untruncated model; the bias doesn't reduce as sample size increases; it shows the misspecification error rather than estimation noise. Second, when the mean value is small, the bias is largest, and when the mean is large enough, the untruncated probability of zero becomes very insignificant. Third, overdispersion and truncation are separate problems that need to be  corrected individually: the dispersion term cannot correct the bias caused by ignoring truncation, and the truncation correction cannot fix the loss of efficiency caused by overdispersion. Only the truncated negative binomial model, which addresses both issues at once, recovers the correct estimates.
+
+The main limitation of this thesis lies in the length-of-stay application dataset. Although there is no zero value in the length-of-stay dataset, the Poisson and truncated Poisson fits for `azdrg112` are almost similar. In that light, the data sets cannot provide a practical application of the truncation fix. However, they can serve as examples of the negative binomial extension as well as the large $\lambda$ limit suggested in the simulation exercise.
+
+A second limitation lies in the simulation study chapter. The simulation design uses the pairwise correlation value of $0.3$ for covariates, and the number of replications is limited. A larger study with more replications would give a better understanding of the strengths and weaknesses of the approaches in different situations.
+
+Lastly, all standard errors were calculated from the numerical Hessian matrix evaluated at the optimum. The robust (sandwich) variance estimator has not been implemented yet. This could be an important addition, especially for the length-of-stay application, where hospital provider clustering might occur.
+
+## Future Work {#Future_work}
+
+One direction for future work is to package the \texttt{dtruncpois}, \texttt{qtruncpois}, \texttt{rtruncpois}, \texttt{dtruncnb}, and \texttt{rtruncnb} functions, together with the \texttt{fit\_pois}, \texttt{fit\_nb\_reg}, and \texttt{fit\_truncnb\_reg} estimation wrappers, as a documented R package suitable for submission to CRAN.
+
+A second extension addresses a limitation of the illegal immigrants application. With a mean count of $1.162$, and $1645$ of $1880$ individuals apprehended exactly once, the data may exhibit one-inflation: an excess of one-counts beyond what a zero-truncated model can capture. Ignoring this one-inflation can bias the zero-truncated estimators [@godwin2024], so extending the current models to allow for one-inflation would be a valuable continuation of this work.
+
+The third extension concerns the underdispersion found in the illegal immigrants case where the dispersion parameter was much less than one. Neither the Poisson nor the negative binomial can accommodate underdispersion, while the Conway–Maxwell–Poisson distribution [@shmueli2005] can account for underdispersion, equidispersion, and overdispersion within a single flexible model.  A natural direction would be to develop a zero-truncated Conway–Maxwell–Poisson distribution and embed it in a regression framework, which would handle the truncation and the underdispersion of these data simultaneously.
+
+
+\newpage
+# References {#References}
+
+\interlinepenalty=10000 
+::: {#refs}
+:::
+ 
+
+

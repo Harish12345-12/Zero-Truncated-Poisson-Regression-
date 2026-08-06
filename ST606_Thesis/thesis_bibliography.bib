@@ -1,0 +1,184 @@
+% ============================================================
+%  Thesis bibliography
+%  Zero-Truncated Poisson and Negative Binomial Regression
+% ============================================================
+
+% ---------- Core methodology: truncation ----------
+
+@article{nadarajah2006,
+  author  = {Nadarajah, Saralees and Kotz, Samuel},
+  title   = {{R} programs for computing truncated distributions},
+  journal = {Journal of Statistical Software},
+  year    = {2006},
+  volume  = {16},
+  number  = {2},
+  pages   = {1--8},
+  doi     = {10.18637/jss.v016.c02}
+}
+
+
+
+% ---------- Count-data regression: foundational texts ----------
+
+@book{cameron2013,
+  author    = {Cameron, A. Colin and Trivedi, Pravin K.},
+  title     = {{Regression Analysis of Count Data}},
+  edition   = {2nd},
+  year      = {2013},
+  publisher = {Cambridge University Press},
+  address   = {Cambridge}
+}
+
+@book{winkelmann2008,
+  author    = {Winkelmann, Rainer},
+  title     = {{Econometric Analysis of Count Data}},
+  edition   = {5th},
+  year      = {2008},
+  publisher = {Springer},
+  address   = {Berlin}
+}
+
+@book{hilbe2011,
+  author    = {Hilbe, Joseph M.},
+  title     = {{Negative Binomial Regression}},
+  edition   = {2nd},
+  year      = {2011},
+  publisher = {Cambridge University Press},
+  address   = {Cambridge}
+}
+
+@book{mccullagh1989,
+  author    = {McCullagh, Peter and Nelder, John A.},
+  title     = {{Generalized Linear Models}},
+  edition   = {2nd},
+  year      = {1989},
+  publisher = {Chapman and Hall},
+  address   = {London}
+}
+
+@book{kleiber2008,
+  author    = {Kleiber, Christian and Zeileis, Achim},
+  title     = {{Applied Econometrics with R}},
+  year      = {2008},
+  publisher = {Springer},
+  address   = {New York}
+}
+
+@article{lawless1987,
+  author  = {Lawless, Jerald F.},
+  title   = {Negative binomial and mixed {Poisson} regression},
+  journal = {The Canadian Journal of Statistics},
+  year    = {1987},
+  volume  = {15},
+  number  = {3},
+  pages   = {209--225},
+  doi     = {10.2307/3314912}
+}
+
+% ---------- Zero-inflation / one-inflation (related models, future work) ----------
+
+
+@misc{godwin2024,
+  author        = {Godwin, Ryan T.},
+  title         = {One-inflated zero-truncated count regression models},
+  year          = {2024},
+  eprint        = {2402.02272},
+  archivePrefix = {arXiv},
+  primaryClass  = {econ.EM},
+  note          = {arXiv:2402.02272}
+}
+
+@article{shmueli2005,
+  author  = {Shmueli, Galit and Minka, Thomas P. and Kadane, Joseph B. and Borle, Sharad and Boatwright, Peter},
+  title   = {A useful distribution for fitting discrete data: revival of the {Conway--Maxwell--Poisson} distribution},
+  journal = {Journal of the Royal Statistical Society: Series C (Applied Statistics)},
+  year    = {2005},
+  volume  = {54},
+  number  = {1},
+  pages   = {127--142},
+  doi     = {10.1111/j.1467-9876.2005.00474.x}
+}
+
+% ---------- Data sources ----------
+
+@article{vanderheijden2003,
+  author  = {van der Heijden, Peter G. M. and Bustami, Rami and Cruyff, Maarten J. L. F. and Engbersen, Godfried and van Houwelingen, Hans C.},
+  title   = {Point and interval estimation of the population size using the truncated {Poisson} regression model},
+  journal = {Statistical Modelling},
+  year    = {2003},
+  volume  = {3},
+  number  = {3},
+  pages   = {179--203},
+  doi     = {10.1191/1471082X03st057oa}
+}
+@article{bohning2009,
+  author  = {B{\"{o}}hning, Dankmar and van der Heijden, Peter G. M.},
+  title   = {A covariate adjustment for zero-truncated approaches to estimating the size of hidden and elusive populations},
+  journal = {The Annals of Applied Statistics},
+  year    = {2009},
+  volume  = {3},
+  number  = {2},
+  pages   = {595--610},
+  doi     = {10.1214/08-AOAS214}
+}
+@article{zeileis2008,
+  author  = {Zeileis, Achim and Kleiber, Christian and Jackman, Simon},
+  title   = {Regression models for count data in {R}},
+  journal = {Journal of Statistical Software},
+  year    = {2008},
+  volume  = {27},
+  number  = {8},
+  pages   = {1--25},
+  doi     = {10.18637/jss.v027.i08}
+}
+
+% ---------- Numerical optimisation and sampling ----------
+
+@article{byrd1995,
+  author  = {Byrd, Richard H. and Lu, Peihuang and Nocedal, Jorge and Zhu, Ciyou},
+  title   = {A limited memory algorithm for bound constrained optimization},
+  journal = {SIAM Journal on Scientific Computing},
+  year    = {1995},
+  volume  = {16},
+  number  = {5},
+  pages   = {1190--1208},
+  doi     = {10.1137/0916069}
+}
+
+
+% ---------- Software: R and packages actually used ----------
+
+@manual{rcoreteam,
+  title        = {{R: A Language and Environment for Statistical Computing}},
+  author       = {{R Core Team}},
+  organization = {R Foundation for Statistical Computing},
+  address      = {Vienna, Austria},
+  year         = {2026},
+  url          = {https://www.R-project.org/}
+}
+
+@book{venables2002,
+  author    = {Venables, William N. and Ripley, Brian D.},
+  title     = {{Modern Applied Statistics with S}},
+  edition   = {4th},
+  year      = {2002},
+  publisher = {Springer},
+  address   = {New York},
+  note      = {R package \texttt{MASS}}
+}
+
+@manual{countreg,
+  title  = {{countreg: Count Data Regression}},
+  author = {Zeileis, Achim and Kleiber, Christian},
+  year   = {2024},
+  note   = {R package version 0.3-0},
+  url    = {https://R-Forge.R-project.org/projects/countreg/}
+}
+
+@manual{vgam,
+  title  = {{VGAM: Vector Generalized Linear and Additive Models}},
+  author = {Yee, Thomas W.},
+  year   = {2025},
+  note   = {R package version 1.1-14},
+  url    = {https://CRAN.R-project.org/package=VGAM}
+}
